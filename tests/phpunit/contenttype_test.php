@@ -124,11 +124,12 @@ final class contenttype_test extends \advanced_testcase {
 
         $html = $contenttype->get_view_content($content);
         $this->assertStringContainsString('<iframe', $html);
-        $this->assertStringContainsString('sandbox=', $html);
-        $this->assertStringContainsString(
-            '/contenttype_exelearning/content/' . $content->get_id() . '/index.html',
-            $html
-        );
+        $this->assertStringContainsString('sandbox="allow-scripts"', $html);
+        $this->assertStringNotContainsString('allow-same-origin', $html);
+        $this->assertStringContainsString('data-exe-reader=', $html);
+        $this->assertStringContainsString($content->get_file()->get_filename(), $html);
+        $this->assertStringContainsString('/reader/view.js', $html);
+        $this->assertStringNotContainsString('/index.html', $html);
     }
 
     /**

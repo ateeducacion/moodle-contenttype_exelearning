@@ -79,9 +79,8 @@ function contenttype_exelearning_pluginfile($course, $cm, $context, $filearea, $
         return false;
     }
 
-    // Serve SVG inline (eXeLearning embeds icons that must render, not download).
-    $options['dontforcesvgdownload'] = true;
-
+    // The viewer reads the archive. Keep direct access to extracted documents isolated.
+    header("Content-Security-Policy: sandbox; default-src 'none'");
     $lifetime = $CFG->filelifetime ?? 86400;
     send_stored_file($file, $lifetime, 0, $forcedownload, $options);
 

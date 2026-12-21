@@ -144,29 +144,38 @@ class packager {
     /**
      * Builds the sandboxed iframe that renders the package.
      *
-     * Sandbox policy mirrors mod_exelearning: scripts + same-origin (relative
-     * paths to pluginfile.php), popups and forms for interactive iDevices; top
-     * navigation and modals stay blocked.
-     *
      * @param base_content $content The content to render.
      * @return string HTML for the content bank visualizer.
      */
     public static function render_iframe(base_content $content): string {
-        $contextid = (int) $content->get_contextid();
         $itemid = $content->get_id();
-        $url = self::get_entrypoint_url($contextid, $itemid);
+        $file = $content->get_file();
+        if (!$file) {
+            return get_string('packagenotfound', 'contenttype_exelearning');
+        }
+        $url = moodle_url::make_pluginfile_url(
+            $file->get_contextid(),
+            $file->get_component(),
+            $file->get_filearea(),
+            $file->get_itemid(),
+            $file->get_filepath(),
+            $file->get_filename(),
+            true
+        );
+        $module = new moodle_url('/contentbank/contenttype/exelearning/reader/view.js');
 
         return html_writer::tag('iframe', '', [
-            'src' => $url->out(false),
+            'data-exe-reader' => $url->out(false),
+            'data-error' => get_string('packagenotfound', 'contenttype_exelearning'),
             'name' => 'contenttype_exelearning_' . $itemid,
             'id' => 'contenttype_exelearning_' . $itemid,
             'title' => format_string($content->get_name()),
             'width' => '100%',
             'height' => '650',
             'allow' => 'fullscreen',
-            'sandbox' => 'allow-scripts allow-same-origin allow-popups allow-forms allow-popups-to-escape-sandbox',
+            'sandbox' => 'allow-scripts',
             'class' => 'contenttype-exelearning-frame',
             'style' => 'border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .5rem;',
-        ]);
+        ]) . html_writer::tag('script', '', ['type' => 'module', 'src' => $module->out(false)]);
     }
 }

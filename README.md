@@ -34,6 +34,10 @@ not an eXeLearning export (no `index.html` at the root) is rejected with a clear
 message. This plugin is a viewer/store — it does not grade interactive iDevices
 (use `mod_exelearning` for graded activities).
 
+A package with more than 10,000 entries or folders, with names or folders too
+long for Moodle to store (255 characters), or that unpacks to more than 100 times
+its own size (10 MB are always allowed), is rejected too.
+
 ## Compatibility
 
 The plugin's minimum required Moodle version is **Moodle 4.4 LTS**

@@ -27,6 +27,6 @@ defined('MOODLE_INTERNAL') || die();
 $string['pluginname'] = 'Contenido eXeLearning';
 $string['exelearning:access'] = 'Acceder a contenido eXeLearning en el banco de contenidos';
 $string['exelearning:upload'] = 'Subir nuevo contenido eXeLearning';
-$string['invalidpackage'] = 'El archivo no es un paquete eXeLearning válido: falta index.html en la raíz.';
+$string['invalidpackage'] = 'El archivo no es un paquete eXeLearning válido: falta index.html en la raíz o es demasiado grande al descomprimirlo.';
 $string['packagenotfound'] = 'No se ha podido encontrar el paquete eXeLearning.';
 $string['privacy:metadata'] = 'El plugin de tipo de contenido eXeLearning no almacena ningún dato personal.';

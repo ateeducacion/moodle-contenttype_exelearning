@@ -72,6 +72,64 @@ final class packager_test extends \advanced_testcase {
     }
 
     /**
+     * A file that is not a ZIP is rejected.
+     */
+    public function test_rejects_a_file_that_is_not_a_zip(): void {
+        $file = $this->createStub(\stored_file::class);
+        $file->method('list_files')->willReturn(false);
+        $this->assertFalse(packager::archive_has_entrypoint($file));
+    }
+
+    /**
+     * Packages at each limit and just over it.
+     *
+     * @return array[]
+     */
+    public static function limits_provider(): array {
+        $mb = 1048576;
+        $files = fn(int $count, string $path) => array_fill_keys(array_map(fn($i) => $i . $path, range(1, $count)), 0);
+        $folders = $files(1000, str_repeat('/a', 10));
+        return [
+            'an ordinary course' => [['content/css/base.css' => 2000], 1000, true],
+            '10,000 entries' => [$files(9999, ''), 1000, true],
+            '10,001 entries' => [$files(10000, ''), 1000, false],
+            '10,000 folders' => [$folders, 1000, true],
+            '10,001 folders' => [$folders + ['last/a' => 0], 1000, false],
+            'folders of 253 characters' => [[str_repeat('ñ', 253) . '/a' => 0], 1000, true],
+            'folders of 254 characters' => [[str_repeat('ñ', 254) . '/a' => 0], 1000, false],
+            'a name of 255 characters' => [['content/resources/' . str_repeat('ñ', 255) => 0], 1000, true],
+            'a name of 256 characters' => [[str_repeat('ñ', 256) => 0], 1000, false],
+            'an entry without a name' => [['' => 0], 1000, true],
+            '10 MB in a small ZIP' => [['a' => 10 * $mb - 1], 1000, true],
+            'more than 10 MB in a small ZIP' => [['a' => 10 * $mb], 1000, false],
+            '100 times the size of the ZIP' => [['a' => 100 * $mb - 1], $mb, true],
+            'more than 100 times the size of the ZIP' => [['a' => 100 * $mb], $mb, false],
+            'a negative size' => [['a' => -1], 1000, false],
+        ];
+    }
+
+    /**
+     * What a package may unpack to is limited.
+     *
+     * @dataProvider limits_provider
+     * @param int[] $sizes The size of each entry, by path, besides an index.html of one byte.
+     * @param int $zipsize The size of the ZIP.
+     * @param bool $accepted Whether the package is accepted.
+     */
+    public function test_limits_of_a_package(array $sizes, int $zipsize, bool $accepted): void {
+        $sizes = ['index.html' => 1] + $sizes;
+        $file = $this->createStub(\stored_file::class);
+        $file->method('get_filesize')->willReturn($zipsize);
+        $file->method('list_files')->willReturn(array_map(
+            fn($path, $size) => (object) ['pathname' => (string) $path, 'size' => $size],
+            array_keys($sizes),
+            $sizes
+        ));
+
+        $this->assertSame($accepted, packager::archive_has_entrypoint($file));
+    }
+
+    /**
      * Extraction writes the package files and marks index.html as present.
      */
     public function test_extract_and_has_index(): void {
@@ -114,6 +172,10 @@ final class packager_test extends \advanced_testcase {
         $this->assertFalse(
             (bool) $fs->get_file($contextid, packager::COMPONENT, packager::FILEAREA, $itemid, '/html/', 'page-2.html')
         );
+
+        // An archive that is not a package does not replace it.
+        packager::extract($this->make_stored_file('invalid.zip'), $contextid, $itemid);
+        $this->assertTrue(packager::has_extracted_index($contextid, $itemid));
     }
 
     /**

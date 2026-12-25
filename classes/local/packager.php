@@ -48,7 +48,8 @@ class packager {
      *
      * Independent of the MIME type (.elpx is not a registered Moodle mimetype):
      * the archive is opened as a zip and must contain an index.html entry at its
-     * root, the entry point every eXeLearning export includes.
+     * root, the entry point every eXeLearning export includes, and be within the
+     * limits.
      *
      * @param stored_file $file The uploaded package (.elpx or .zip).
      * @return bool Always true when valid.
@@ -56,6 +57,8 @@ class packager {
      */
     public static function validate(stored_file $file): bool {
         if (!self::archive_has_entrypoint($file)) {
+            // The content bank does not show the errors of its plugins.
+            \core\notification::error(get_string('invalidpackage', 'contenttype_exelearning'));
             throw new moodle_exception('invalidpackage', 'contenttype_exelearning');
         }
 
@@ -63,30 +66,52 @@ class packager {
     }
 
     /**
-     * Whether the archive contains index.html at its root.
+     * Whether the archive contains index.html at its root and is within the limits.
      *
-     * @param stored_file $file The uploaded package.
+     * Moodle's packer has no limits. The largest real courses have 1,700 files, 100 folders,
+     * paths of 140 characters and 12 times the size of their ZIP. The size is limited as a
+     * ratio so that a course with long videos, which hardly compress, is never refused.
+     *
+     * @param stored_file $file The package.
      * @return bool
      */
     public static function archive_has_entrypoint(stored_file $file): bool {
-        $packer = get_file_packer('application/zip');
-        $entries = $file->list_files($packer);
-        if (!is_array($entries)) {
+        $entries = $file->list_files(get_file_packer('application/zip'));
+        if (!is_array($entries) || count($entries) > 10000) {
             return false;
         }
+        $room = max(10 * 1048576, 100 * $file->get_filesize());
+        $folders = [];
         foreach ($entries as $entry) {
-            if ($entry->pathname === self::ENTRYPOINT) {
-                return true;
+            $room -= $entry->size;
+            // Moodle stores the folders of a path, with a slash on each side, and its name in 255 characters each.
+            $path = "/$entry->pathname";
+            $name = strrpos($path, '/') + 1;
+            if (
+                $entry->size < 0
+                || $room < 0
+                || \core_text::strlen(substr($path, 0, $name)) > 255
+                || \core_text::strlen(substr($path, $name)) > 255
+            ) {
+                return false;
+            }
+            // It also stores a record for each folder.
+            for ($dir = dirname($entry->pathname); $dir !== '.' && !isset($folders[$dir]); $dir = dirname($dir)) {
+                $folders[$dir] = true;
+            }
+            if (count($folders) > 10000) {
+                return false;
             }
         }
 
-        return false;
+        return in_array(self::ENTRYPOINT, array_column($entries, 'pathname'), true);
     }
 
     /**
      * Extracts the package into the plugin file area so it can be served.
      *
      * Idempotent: any previously extracted content for this item is cleared first.
+     * An archive that is not a package, or is over the limits, is not extracted.
      *
      * @param stored_file $file The stored package to extract.
      * @param int $contextid The context where the content lives.
@@ -94,6 +119,9 @@ class packager {
      * @return void
      */
     public static function extract(stored_file $file, int $contextid, int $itemid): void {
+        if (!self::archive_has_entrypoint($file)) {
+            return;
+        }
         $fs = get_file_storage();
 
         // Clear previous content and re-extract.

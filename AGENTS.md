@@ -27,10 +27,12 @@ The plugin follows the standard Moodle content bank content type pattern
   iframe, with self-heal extraction), exposes the screenshot as the icon, and
   cleans up extracted files on `delete_content()`.
 - `classes/content.php` — `contenttype_exelearning\content` extends
-  `core_contentbank\content`. Overrides `import_file()` to store the original
-  package (base behaviour) and then extract it for rendering.
+  `core_contentbank\content`. Overrides `import_file()` to validate a
+  replacement, store the original package (base behaviour) and then extract it
+  for rendering.
 - `classes/local/packager.php` — `contenttype_exelearning\local\packager`: the
-  validation (`index.html` at archive root), extraction (to the
+  validation (`index.html` at archive root and the limits of what a package
+  unpacks to), extraction (to the
   `contenttype_exelearning/content/{itemid}` file area), self-heal helper and
   iframe builder. This is the reusable, unit-testable core.
 - `classes/privacy/provider.php` — null privacy provider (no personal data).

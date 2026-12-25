@@ -38,7 +38,8 @@ for (const frame of document.querySelectorAll('iframe[data-exe-reader]')) {
 }
 
 async function load(frame) {
-  const bytes = await (await request(frame.dataset.exeReader)).arrayBuffer();
+  // A Blob, not a buffer: stored audio and video are parts of it, not copies.
+  const bytes = await (await request(frame.dataset.exeReader)).blob();
   const { entries } = await readPackage(bytes);
   return { entries, indexEntry: 'index.html', filename: frame.title, bytes };
 }

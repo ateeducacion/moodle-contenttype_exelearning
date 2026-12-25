@@ -60,6 +60,10 @@ jobs:
       with:
         path: plugin
 
+    - name: Verify the shared eXeLearning reader and media scripts
+      working-directory: plugin/reader
+      run: sha256sum --check SHA256SUMS
+
     - name: Setup PHP ${{ matrix.php }}
       uses: shivammathur/setup-php@v2
       with:

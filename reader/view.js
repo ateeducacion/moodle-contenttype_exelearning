@@ -1,5 +1,5 @@
 import './exe-external-media-host.min.js';
-import { PREVIEW_SANDBOX, readPackage, renderPackage } from './package-reader.min.js';
+import { PREVIEW_SANDBOX, readPackage, renderPackage, ZipReadError } from './package-reader.min.js';
 
 async function request(url) {
   const response = await fetch(url, { credentials: 'same-origin', mode: 'same-origin' });
@@ -29,10 +29,11 @@ async function start(frame) {
 }
 
 for (const frame of document.querySelectorAll('iframe[data-exe-reader]')) {
-  start(frame).catch(() => {
+  start(frame).catch(error => {
     const notice = document.createElement('p');
     notice.setAttribute('role', 'alert');
-    notice.textContent = frame.dataset.error || 'Unable to load the package.';
+    const limit = error instanceof ZipReadError && ['TOO_MANY_ENTRIES', 'PACKAGE_TOO_LARGE'].includes(error.code);
+    notice.textContent = (limit && frame.dataset.limit) || frame.dataset.error || 'Unable to load the package.';
     frame.replaceWith(notice);
   });
 }

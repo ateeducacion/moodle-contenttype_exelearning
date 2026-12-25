@@ -41,8 +41,15 @@ class content extends base_content {
      *
      * @param stored_file $file File to store in the content file area.
      * @return stored_file|null the stored content file or null if discarded.
+     * @throws \moodle_exception When it would replace the current package and is not valid.
      */
     public function import_file(stored_file $file): ?stored_file {
+        // Uploads are validated in contenttype::upload_content(), before this item exists.
+        // Replacements only come here: refuse them while the current package is in place.
+        if ($this->get_file()) {
+            packager::validate($file);
+        }
+
         $stored = parent::import_file($file);
         if ($stored) {
             packager::extract($stored, (int) $this->get_contextid(), $this->get_id());

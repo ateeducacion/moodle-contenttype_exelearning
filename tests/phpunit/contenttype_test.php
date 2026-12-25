@@ -54,6 +54,23 @@ final class contenttype_test extends \advanced_testcase {
     }
 
     /**
+     * Creates a package over the limits: its 11 KB unpack to 11 MB.
+     *
+     * @return \stored_file
+     */
+    private function make_oversized_file(): \stored_file {
+        return get_file_packer('application/zip')->archive_to_storage(
+            ['index.html' => ['<html></html>'], 'zeros.bin' => [str_repeat("\0", 11 * 1048576)]],
+            \context_system::instance()->id,
+            'user',
+            'draft',
+            file_get_unused_draft_itemid(),
+            '/',
+            'oversized.elpx'
+        );
+    }
+
+    /**
      * The plugin advertises the eXeLearning extensions.
      */
     public function test_manageable_extensions(): void {
@@ -113,6 +130,60 @@ final class contenttype_test extends \advanced_testcase {
     }
 
     /**
+     * A package over the limits is rejected before anything is stored, and the user is told.
+     */
+    public function test_upload_rejects_package_over_the_limits(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $contenttype = new contenttype(\context_system::instance());
+
+        try {
+            $contenttype->upload_content($this->make_oversized_file());
+            $this->fail('The package was accepted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('invalidpackage', $e->errorcode);
+        }
+
+        $this->assertSame(0, $DB->count_records('contentbank_content'));
+        $this->assertSame(
+            [get_string('invalidpackage', 'contenttype_exelearning')],
+            array_map(fn($notification) => $notification->get_message(), \core\notification::fetch())
+        );
+    }
+
+    /**
+     * Replacing a package: one that is rejected leaves the current one as it was.
+     */
+    public function test_replace_content(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $contenttype = new contenttype($context);
+        $content = $contenttype->upload_content($this->make_stored_file('multipage.elpx'));
+        $fs = get_file_storage();
+        $page = [$context->id, packager::COMPONENT, packager::FILEAREA, $content->get_id(), '/html/', 'page-2.html'];
+        $hash = $content->get_file()->get_contenthash();
+
+        foreach ([$this->make_stored_file('invalid.zip'), $this->make_oversized_file()] as $file) {
+            try {
+                $contenttype->replace_content($file, $content);
+                $this->fail($file->get_filename() . ' was accepted.');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('invalidpackage', $e->errorcode);
+            }
+            $this->assertSame($hash, $content->get_file()->get_contenthash());
+            $this->assertTrue($fs->file_exists(...$page));
+        }
+
+        $sample = $this->make_stored_file('sample.elpx');
+        $contenttype->replace_content($sample, $content);
+        $this->assertSame($sample->get_contenthash(), $content->get_file()->get_contenthash());
+        $this->assertTrue(packager::has_extracted_index((int) $context->id, $content->get_id()));
+        $this->assertFalse($fs->file_exists(...$page));
+    }
+
+    /**
      * The visualizer returns a sandboxed iframe pointing at the package.
      */
     public function test_view_content_renders_iframe(): void {
@@ -129,6 +200,33 @@ final class contenttype_test extends \advanced_testcase {
             '/contenttype_exelearning/content/' . $content->get_id() . '/index.html',
             $html
         );
+    }
+
+    /**
+     * A stored package over the limits is not extracted, neither to view it nor to copy it.
+     */
+    public function test_stored_package_over_the_limits_is_not_extracted(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $contenttype = new contenttype($context);
+        $fs = get_file_storage();
+        // As a course restore leaves it: stored without going through upload_content().
+        $content = $contenttype->create_content();
+        $fs->create_file_from_storedfile([
+            'contextid' => $context->id,
+            'component' => 'contentbank',
+            'filearea' => 'public',
+            'itemid' => $content->get_id(),
+        ], $this->make_oversized_file());
+        $copy = \core_contentbank\external\copy_content::execute($content->get_id(), 'Copy');
+        $this->assertSame([], $copy['warnings']);
+
+        foreach ([$content->get_id(), $copy['id']] as $id) {
+            $html = $contenttype->get_view_content((new \core_contentbank\contentbank())->get_content_from_id($id));
+            $this->assertStringContainsString(get_string('packagenotfound', 'contenttype_exelearning'), $html);
+            $this->assertTrue($fs->is_area_empty($context->id, packager::COMPONENT, packager::FILEAREA, $id));
+        }
     }
 
     /**

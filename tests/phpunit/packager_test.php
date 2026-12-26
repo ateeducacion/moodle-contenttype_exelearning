@@ -91,7 +91,13 @@ final class packager_test extends \advanced_testcase {
         $folders = $files(1000, str_repeat('/a', 10));
         return [
             'an ordinary course' => [['content/css/base.css' => 2000], 1000, true],
-            '10,000 entries' => [$files(9999, ''), 1000, true],
+            '5,000 files plus a folder' => [$files(4999, '') + ['folder/' => 0], 1000, true],
+            '5,001 files' => [$files(5000, ''), 1000, true, false],
+            '250 MiB compressed' => [[], 250 * $mb, true],
+            'over 250 MiB compressed' => [[], 250 * $mb + 1, true, false],
+            '500 MiB expanded' => [['clip' => 500 * $mb - 1], 6 * $mb, true],
+            'over 500 MiB expanded' => [['clip' => 500 * $mb], 6 * $mb, true, false],
+            '10,000 entries' => [$files(9999, ''), 1000, true, false],
             '10,001 entries' => [$files(10000, ''), 1000, false],
             '10,000 folders' => [$folders, 1000, true],
             '10,001 folders' => [$folders + ['last/a' => 0], 1000, false],
@@ -114,19 +120,30 @@ final class packager_test extends \advanced_testcase {
      * @dataProvider limits_provider
      * @param int[] $sizes The size of each entry, by path, besides an index.html of one byte.
      * @param int $zipsize The size of the ZIP.
-     * @param bool $accepted Whether the package is accepted.
+     * @param bool $accepted Whether a previously stored package can be extracted.
+     * @param bool|null $readable Expected result for a new upload if different from extraction.
      */
-    public function test_limits_of_a_package(array $sizes, int $zipsize, bool $accepted): void {
+    public function test_limits_of_a_package(
+        array $sizes,
+        int $zipsize,
+        bool $accepted,
+        ?bool $readable = null
+    ): void {
         $sizes = ['index.html' => 1] + $sizes;
         $file = $this->createStub(\stored_file::class);
         $file->method('get_filesize')->willReturn($zipsize);
         $file->method('list_files')->willReturn(array_map(
-            fn($path, $size) => (object) ['pathname' => (string) $path, 'size' => $size],
+            fn($path, $size) => (object) [
+                'pathname' => (string) $path,
+                'size' => $size,
+                'is_directory' => str_ends_with((string) $path, '/'),
+            ],
             array_keys($sizes),
             $sizes
         ));
 
         $this->assertSame($accepted, packager::archive_has_entrypoint($file));
+        $this->assertSame($readable ?? $accepted, packager::archive_has_entrypoint($file, true));
     }
 
     /**

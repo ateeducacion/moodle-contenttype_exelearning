@@ -43,6 +43,15 @@ class packager {
     /** @var string Entry point served inside the iframe. */
     public const ENTRYPOINT = 'index.html';
 
+    /** @var int Maximum compressed size for new packages, in bytes. */
+    private const MAX_COMPRESSED_BYTES = 250 * 1048576;
+
+    /** @var int Maximum expanded size supported by the reader, in bytes. */
+    private const MAX_EXPANDED_BYTES = 500 * 1048576;
+
+    /** @var int Maximum number of files supported by the reader, excluding directories. */
+    private const MAX_FILES = 5000;
+
     /**
      * Validates that the given file is an eXeLearning package.
      *
@@ -56,7 +65,7 @@ class packager {
      * @throws moodle_exception When the archive is not a valid eXeLearning package.
      */
     public static function validate(stored_file $file): bool {
-        if (!self::archive_has_entrypoint($file)) {
+        if (!self::archive_has_entrypoint($file, true)) {
             // The content bank does not show the errors of its plugins.
             \core\notification::error(get_string('invalidpackage', 'contenttype_exelearning'));
             throw new moodle_exception('invalidpackage', 'contenttype_exelearning');
@@ -68,21 +77,32 @@ class packager {
     /**
      * Whether the archive contains index.html at its root and is within the limits.
      *
-     * Moodle's packer has no limits. The largest real courses have 1,700 files, 100 folders,
-     * paths of 140 characters and 12 times the size of their ZIP. The size is limited as a
-     * ratio so that a course with long videos, which hardly compress, is never refused.
+     * Apply the storage and expansion checks to all packages. New uploads and replacements
+     * must also fit the shared browser reader. Existing packages may still need extraction.
      *
      * @param stored_file $file The package.
+     * @param bool $forreader Also apply the shared reader's limits before storing a new upload or replacement.
      * @return bool
      */
-    public static function archive_has_entrypoint(stored_file $file): bool {
+    public static function archive_has_entrypoint(stored_file $file, bool $forreader = false): bool {
+        $size = $file->get_filesize();
+        if ($forreader && $size > self::MAX_COMPRESSED_BYTES) {
+            return false;
+        }
         $entries = $file->list_files(get_file_packer('application/zip'));
         if (!is_array($entries) || count($entries) > 10000) {
             return false;
         }
-        $room = max(10 * 1048576, 100 * $file->get_filesize());
+        $room = max(10 * 1048576, 100 * $size);
+        if ($forreader) {
+            $room = min($room, self::MAX_EXPANDED_BYTES);
+        }
+        $files = 0;
         $folders = [];
         foreach ($entries as $entry) {
+            if ($forreader && !$entry->is_directory && ++$files > self::MAX_FILES) {
+                return false;
+            }
             $room -= $entry->size;
             // Moodle stores the folders of a path, with a slash on each side, and its name in 255 characters each.
             $path = "/$entry->pathname";
@@ -172,29 +192,42 @@ class packager {
     /**
      * Builds the sandboxed iframe that renders the package.
      *
-     * Sandbox policy mirrors mod_exelearning: scripts + same-origin (relative
-     * paths to pluginfile.php), popups and forms for interactive iDevices; top
-     * navigation and modals stay blocked.
-     *
      * @param base_content $content The content to render.
      * @return string HTML for the content bank visualizer.
      */
     public static function render_iframe(base_content $content): string {
-        $contextid = (int) $content->get_contextid();
         $itemid = $content->get_id();
-        $url = self::get_entrypoint_url($contextid, $itemid);
+        $file = $content->get_file();
+        if (!$file) {
+            return get_string('packagenotfound', 'contenttype_exelearning');
+        }
+        if ($file->get_filesize() > self::MAX_COMPRESSED_BYTES) {
+            return get_string('packagelimit', 'contenttype_exelearning');
+        }
+        $url = moodle_url::make_pluginfile_url(
+            $file->get_contextid(),
+            $file->get_component(),
+            $file->get_filearea(),
+            $file->get_itemid(),
+            $file->get_filepath(),
+            $file->get_filename(),
+            true
+        );
+        $module = new moodle_url('/contentbank/contenttype/exelearning/reader/view.js');
 
         return html_writer::tag('iframe', '', [
-            'src' => $url->out(false),
+            'data-exe-reader' => $url->out(false),
+            'data-error' => get_string('packagenotfound', 'contenttype_exelearning'),
+            'data-limit' => get_string('packagelimit', 'contenttype_exelearning'),
             'name' => 'contenttype_exelearning_' . $itemid,
             'id' => 'contenttype_exelearning_' . $itemid,
             'title' => format_string($content->get_name()),
             'width' => '100%',
             'height' => '650',
             'allow' => 'fullscreen',
-            'sandbox' => 'allow-scripts allow-same-origin allow-popups allow-forms allow-popups-to-escape-sandbox',
+            'sandbox' => 'allow-scripts',
             'class' => 'contenttype-exelearning-frame',
             'style' => 'border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .5rem;',
-        ]);
+        ]) . html_writer::tag('script', '', ['type' => 'module', 'src' => $module->out(false)]);
     }
 }

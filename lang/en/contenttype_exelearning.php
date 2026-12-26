@@ -27,6 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 $string['pluginname'] = 'eXeLearning content';
 $string['exelearning:access'] = 'Access eXeLearning content in the content bank';
 $string['exelearning:upload'] = 'Upload new eXeLearning content';
-$string['invalidpackage'] = 'The uploaded file is not a valid eXeLearning package (no index.html at the archive root, or too large once unpacked).';
+$string['invalidpackage'] = 'Check that the package has an index.html at the root and fits the size, path and file count limits.';
+$string['packagelimit'] = 'This package exceeds the viewer limits of 250 MiB compressed, 500 MiB expanded or 5,000 files.';
 $string['packagenotfound'] = 'The eXeLearning package could not be found.';
 $string['privacy:metadata'] = 'The eXeLearning content type plugin does not store any personal data.';

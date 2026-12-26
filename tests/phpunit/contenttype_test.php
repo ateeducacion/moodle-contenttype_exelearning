@@ -165,7 +165,23 @@ final class contenttype_test extends \advanced_testcase {
         $page = [$context->id, packager::COMPONENT, packager::FILEAREA, $content->get_id(), '/html/', 'page-2.html'];
         $hash = $content->get_file()->get_contenthash();
 
-        foreach ([$this->make_stored_file('invalid.zip'), $this->make_oversized_file()] as $file) {
+        // This package fits Moodle storage limits but exceeds the reader's 5,000 files.
+        $files = ['index.html' => ['<html></html>']];
+        for ($i = 0; $i < 5000; $i++) {
+            $files["$i.txt"] = ['x'];
+        }
+        $manyfiles = get_file_packer('application/zip')->archive_to_storage(
+            $files,
+            $context->id,
+            'user',
+            'draft',
+            file_get_unused_draft_itemid(),
+            '/',
+            'manyfiles.elpx'
+        );
+        $this->assertTrue(packager::archive_has_entrypoint($manyfiles));
+
+        foreach ([$this->make_stored_file('invalid.zip'), $this->make_oversized_file(), $manyfiles] as $file) {
             try {
                 $contenttype->replace_content($file, $content);
                 $this->fail($file->get_filename() . ' was accepted.');
@@ -195,11 +211,13 @@ final class contenttype_test extends \advanced_testcase {
 
         $html = $contenttype->get_view_content($content);
         $this->assertStringContainsString('<iframe', $html);
-        $this->assertStringContainsString('sandbox=', $html);
-        $this->assertStringContainsString(
-            '/contenttype_exelearning/content/' . $content->get_id() . '/index.html',
-            $html
-        );
+        $this->assertStringContainsString('sandbox="allow-scripts"', $html);
+        $this->assertStringContainsString(get_string('packagelimit', 'contenttype_exelearning'), $html);
+        $this->assertStringNotContainsString('allow-same-origin', $html);
+        $this->assertStringContainsString('data-exe-reader=', $html);
+        $this->assertStringContainsString($content->get_file()->get_filename(), $html);
+        $this->assertStringContainsString('/reader/view.js', $html);
+        $this->assertStringNotContainsString('/index.html', $html);
     }
 
     /**

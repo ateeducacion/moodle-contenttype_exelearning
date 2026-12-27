@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'contenttype_exelearning';
-$plugin->version   = 2026060700;
+$plugin->version   = 2026122700;
 $plugin->requires  = 2024042200; // Moodle 4.4 release (minimum with content bank CAN_COPY).
 $plugin->supported = [404, 501];  // Moodle 4.4 LTS to 5.1.
 $plugin->maturity  = MATURITY_STABLE;

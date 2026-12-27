@@ -120,28 +120,9 @@ class contenttype extends base_contenttype {
      * @return string HTML code to include in view.php.
      */
     public function get_view_content(base_content $content): string {
-        global $OUTPUT;
-
         // Trigger an event for viewing this content.
         $event = contentbank_content_viewed::create_from_record($content->get_content());
         $event->trigger();
-
-        // Self-heal: programmatic uploads (e.g. the Moodle Playground) may store the
-        // package without extracting it. Extract on first view when needed.
-        $contextid = (int) $content->get_contextid();
-        $itemid = $content->get_id();
-        if (!packager::has_extracted_index($contextid, $itemid)) {
-            if ($file = $content->get_file()) {
-                packager::extract($file, $contextid, $itemid);
-            }
-        }
-
-        if (!packager::has_extracted_index($contextid, $itemid)) {
-            return $OUTPUT->notification(
-                get_string('packagenotfound', 'contenttype_exelearning'),
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
 
         return packager::render_iframe($content);
     }

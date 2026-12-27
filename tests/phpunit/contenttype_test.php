@@ -221,6 +221,30 @@ final class contenttype_test extends \advanced_testcase {
     }
 
     /**
+     * Restored packages use the original archive without creating extracted files on first view.
+     */
+    public function test_view_restored_content_does_not_extract(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $contenttype = new contenttype($context);
+        $fs = get_file_storage();
+        $content = $contenttype->create_content();
+        $this->assertStringNotContainsString('<iframe', $contenttype->get_view_content($content));
+        $fs->create_file_from_storedfile([
+            'contextid' => $context->id,
+            'component' => 'contentbank',
+            'filearea' => 'public',
+            'itemid' => $content->get_id(),
+        ], $this->make_stored_file('multipage.elpx'));
+        $content = (new \core_contentbank\contentbank())->get_content_from_id($content->get_id());
+        $html = $contenttype->get_view_content($content);
+        $this->assertStringContainsString('data-exe-reader=', $html);
+        $this->assertStringContainsString('sandbox="allow-scripts"', $html);
+        $this->assertTrue($fs->is_area_empty($context->id, packager::COMPONENT, packager::FILEAREA, $content->get_id()));
+    }
+
+    /**
      * A stored package over the limits is not extracted, neither to view it nor to copy it.
      */
     public function test_stored_package_over_the_limits_is_not_extracted(): void {
@@ -242,6 +266,7 @@ final class contenttype_test extends \advanced_testcase {
 
         foreach ([$content->get_id(), $copy['id']] as $id) {
             $html = $contenttype->get_view_content((new \core_contentbank\contentbank())->get_content_from_id($id));
+            $this->assertStringNotContainsString('<iframe', $html);
             $this->assertStringContainsString(get_string('packagenotfound', 'contenttype_exelearning'), $html);
             $this->assertTrue($fs->is_area_empty($context->id, packager::COMPONENT, packager::FILEAREA, $id));
         }

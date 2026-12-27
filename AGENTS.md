@@ -24,16 +24,16 @@ The plugin follows the standard Moodle content bank content type pattern
   `core_contentbank\contenttype`. Declares features (`CAN_UPLOAD`,
   `CAN_DOWNLOAD`, `CAN_COPY`) and managed extensions (`.elpx`, `.zip`),
   validates uploads, renders the package via `get_view_content()` (sandboxed
-  iframe, with self-heal extraction), exposes the screenshot as the icon, and
+  iframe reading the original ZIP), exposes the screenshot as the icon, and
   cleans up extracted files on `delete_content()`.
 - `classes/content.php` — `contenttype_exelearning\content` extends
   `core_contentbank\content`. Overrides `import_file()` to validate a
   replacement, store the original package (base behaviour) and then extract it
-  for rendering.
+  for thumbnails and existing file links.
 - `classes/local/packager.php` — `contenttype_exelearning\local\packager`: the
   validation (`index.html` at archive root and the limits of what a package
   unpacks to), extraction (to the
-  `contenttype_exelearning/content/{itemid}` file area), self-heal helper and
+  `contenttype_exelearning/content/{itemid}` file area), original file URL and
   iframe builder. This is the reusable, unit-testable core.
 - `classes/privacy/provider.php` — null privacy provider (no personal data).
 - `lib.php` — `contenttype_exelearning_pluginfile()` serves the extracted

@@ -198,11 +198,15 @@ class packager {
     public static function render_iframe(base_content $content): string {
         $itemid = $content->get_id();
         $file = $content->get_file();
-        if (!$file) {
+        if (!$file || $file->is_directory()) {
             return get_string('packagenotfound', 'contenttype_exelearning');
         }
         if ($file->get_filesize() > self::MAX_COMPRESSED_BYTES) {
             return get_string('packagelimit', 'contenttype_exelearning');
+        }
+        // Restores can bypass upload validation. Check their directory without extracting the archive on view.
+        if (!self::has_extracted_index((int) $content->get_contextid(), $itemid) && !self::archive_has_entrypoint($file)) {
+            return get_string('packagenotfound', 'contenttype_exelearning');
         }
         $url = moodle_url::make_pluginfile_url(
             $file->get_contextid(),

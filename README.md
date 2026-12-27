@@ -3,8 +3,9 @@
 Moodle content bank plugin that lets teachers and content creators upload
 [eXeLearning](https://exelearning.net/) packages (`.elpx` and HTML5 `.zip`
 exports) into the content bank, store and reuse them, and **view them rendered
-inline** — the package is extracted and served in a sandboxed iframe, just like
-`mod_exelearning` does for activities.
+inline**. The browser reads the original archive inside a sandboxed viewer.
+Opening a restored course does not extract files into Moodle storage.
+Upload and replacement still prepare thumbnails and existing file links.
 
 ## Try in Moodle Playground
 

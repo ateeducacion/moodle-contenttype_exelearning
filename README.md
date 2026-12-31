@@ -1,19 +1,20 @@
 # eXeLearning Content Type for the Moodle Content Bank
 
+[![Moodle Plugin CI](https://github.com/ateeducacion/moodle-contenttype_exelearning/actions/workflows/moodle-ci.yml/badge.svg?branch=main)](https://github.com/ateeducacion/moodle-contenttype_exelearning/actions/workflows/moodle-ci.yml)
+[![Codecov](https://codecov.io/gh/ateeducacion/moodle-contenttype_exelearning/graph/badge.svg)](https://codecov.io/gh/ateeducacion/moodle-contenttype_exelearning)
+[![Latest release](https://img.shields.io/github/v/release/ateeducacion/moodle-contenttype_exelearning)](https://github.com/ateeducacion/moodle-contenttype_exelearning/releases/latest)
+[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+<a href="https://moodle-playground.com/?blueprint-url=https%3A%2F%2Fraw.githubusercontent.com%2Fateeducacion%2Fmoodle-contenttype_exelearning%2Fmain%2Fblueprint.json" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Moodle%20Playground-eXeLearning%20demo-orange" alt="Try eXeLearning in Moodle Playground"></a>
+
 Moodle content bank plugin that lets teachers and content creators upload
 [eXeLearning](https://exelearning.net/) packages (`.elpx` and HTML5 `.zip`
 exports) into the content bank, store and reuse them, and **view them rendered
-inline** — the package is extracted and served in a sandboxed iframe, just like
-`mod_exelearning` does for activities.
+inline** in a sandboxed iframe.
 
-## Try in Moodle Playground
-
-Click the badge below to open the `main` branch instantly in Moodle Playground
-with the plugin pre-installed and a sample eXeLearning package already loaded in
-the content bank. Every pull request also generates a playground preview link so
-reviewers can test changes in a live Moodle instance without any local setup.
-
-<a href="https://moodle-playground.com/?blueprint-url=https://raw.githubusercontent.com/ateeducacion/moodle-contenttype_exelearning/refs/heads/main/blueprint.json"><img src="https://raw.githubusercontent.com/ateeducacion/action-moodle-playground-pr-preview/refs/heads/main/assets/playground-preview-button.svg" alt="Preview in Moodle Playground" width="200"></a>
+Click the **Moodle Playground** badge above to try the `main` branch with a
+sample package already in the content bank. The plugin displays the files
+included in each package. For editing and grading, use
+[`mod_exelearning`](https://github.com/exelearning/moodle-mod_exelearning).
 
 ## Features
 
@@ -31,8 +32,7 @@ reviewers can test changes in a live Moodle instance without any local setup.
 Both `.elpx` and `.zip` are accepted. The real marker is an `index.html` entry
 at the archive root, which every eXeLearning export includes; a `.zip` that is
 not an eXeLearning export (no `index.html` at the root) is rejected with a clear
-message. This plugin is a viewer/store — it does not grade interactive iDevices
-(use `mod_exelearning` for graded activities).
+message.
 
 A package with more than 10,000 entries or folders, with names or folders too
 long for Moodle to store (255 characters), or that unpacks to more than 100 times
@@ -40,50 +40,38 @@ its own size (10 MB are always allowed), is rejected too.
 
 ## Compatibility
 
-The plugin's minimum required Moodle version is **Moodle 4.4 LTS**
-(`version.php`: `$plugin->requires = 2024042200`). Every push and pull request is
-verified through a CI matrix (`moodle-ci.yml`):
+The plugin requires **Moodle 4.4** or later. The
+[CI workflow](.github/workflows/moodle-ci.yml) runs PHPUnit and Behat on
+pull requests and pushes to `main` with these combinations.
 
-| Moodle branch  | PHP      | Status                     |
-| -------------- | -------- | -------------------------- |
-| 4.4.x (LTS)    | 8.1, 8.3 | Supported (verified in CI) |
-| 4.5.x (LTS)    | 8.1, 8.3 | Supported (verified in CI) |
-| 5.0.x          | 8.2, 8.4 | Supported (verified in CI) |
-| 5.1.x          | 8.2, 8.4 | Supported (verified in CI) |
+| Moodle branch | PHP with PostgreSQL | PHP with MariaDB |
+| ------------- | ------------------- | ---------------- |
+| 4.4.x         | 8.1                 | 8.3              |
+| 4.5.x (LTS)   | 8.3                 | 8.1              |
+| 5.0.x         | 8.2                 | 8.4              |
+| 5.1.x         | 8.4                 | 8.2              |
+| 5.2.x         | 8.3                 | 8.4              |
+| 5.3.x (LTS)   | 8.4                 | 8.3              |
 
-Each branch is tested with PostgreSQL and MariaDB (rotated across PHP versions).
-If you find an incompatibility please open an issue at
-<https://github.com/ateeducacion/moodle-contenttype_exelearning/issues>.
-
-### Requirements
-
-* **Moodle**: 4.4 or later (CI-verified on 4.4, 4.5 LTS, 5.0 and 5.1).
-* **PHP**: 8.1 through 8.4 (any PHP supported by the Moodle release in use).
-* **Database**: PostgreSQL or MariaDB (CI-verified); any database supported by
-  Moodle should work.
-* **Browser**: any modern, evergreen browser with JavaScript enabled.
+Use a modern browser with JavaScript enabled.
 
 ## Installation
 
-> **Recommended:** install from a
-> [release ZIP](https://github.com/ateeducacion/moodle-contenttype_exelearning/releases).
-> Release ZIPs are produced by `release.yml` (or `make package RELEASE=X.Y.Z`)
-> and only contain the files Moodle actually needs.
+Download the `contenttype_exelearning-*.zip` asset from the
+[latest release](https://github.com/ateeducacion/moodle-contenttype_exelearning/releases/latest).
+The plugin ships independently of the eXeLearning editor.
 
 ### Installing via uploaded ZIP file (recommended)
 
-1. Download the latest ZIP from the
-   [Releases](https://github.com/ateeducacion/moodle-contenttype_exelearning/releases)
-   page.
-2. Log in to your Moodle site as an admin and go to
+1. Log in to your Moodle site as an admin and go to
    _Site administration > Plugins > Install plugins_.
-3. Upload the ZIP file. The plugin type should be detected automatically
+2. Upload the ZIP file. The plugin type should be detected automatically
    (`contenttype`).
-4. Check the plugin validation report and finish the installation.
+3. Check the plugin validation report and finish the installation.
 
 ### Installing manually
 
-1. Download and extract the latest ZIP.
+1. Extract the downloaded ZIP.
 2. Place the extracted contents in
    `{your/moodle/dirroot}/contentbank/contenttype/exelearning`.
 3. Log in as an admin and go to _Site administration > Notifications_ (or run
@@ -113,9 +101,9 @@ For issues or suggestions, use the **Issues** section in the
 
 ## License
 
-This project is licensed under **GPL v3**.
+This project is licensed under **GPL v3 or later**.
 
-Copyright 2025-2026 Área de Tecnología Educativa.
+Copyright 2025-2027 Área de Tecnología Educativa.
 
 ## Author and Contact
 

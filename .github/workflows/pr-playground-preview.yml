@@ -26,5 +26,6 @@ jobs:
       - uses: ateeducacion/action-moodle-playground-pr-preview@v1
         with:
           blueprint-file: blueprint.json
+          proxy-url: https://github-proxy.exelearning.dev/
           github-token: ${{ secrets.GITHUB_TOKEN }}
           moodle-version: '5.0'

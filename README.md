@@ -10,7 +10,9 @@
 Moodle content bank plugin that lets teachers and content creators upload
 [eXeLearning](https://exelearning.net/) packages (`.elpx` and HTML5 `.zip`
 exports) into the content bank, store and reuse them, and **view them rendered
-inline** in a sandboxed iframe.
+inline**. The browser reads the original archive inside a sandboxed viewer.
+Opening a restored course does not extract files into Moodle storage.
+Upload and replacement still prepare thumbnails and existing file links.
 
 Click **Try it in Playground** to open `main` in Moodle Playground with a
 sample package already in the content bank. The plugin displays the files
@@ -35,9 +37,15 @@ at the archive root, which every eXeLearning export includes; a `.zip` that is
 not an eXeLearning export (no `index.html` at the root) is rejected with a clear
 message.
 
-A package with more than 10,000 entries or folders, with names or folders too
-long for Moodle to store (255 characters), or that unpacks to more than 100 times
-its own size (10 MB are always allowed), is rejected too.
+Before saving an upload or replacement, the content bank checks the reader's
+limits of 250 MiB compressed, 500 MiB expanded and 5,000 files. Directory entries
+do not count as files. A rejected replacement leaves the original package and
+its extracted files in place.
+
+Extraction still limits all archives to 10,000 entries and 10,000 folders,
+255 characters per path or filename, and 100 times the compressed size
+(with at least 10 MiB allowed). Older packages remain available for download.
+If one exceeds the reader limits the preview explains why it cannot open.
 
 ## Compatibility
 

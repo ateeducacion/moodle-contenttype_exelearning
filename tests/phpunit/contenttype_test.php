@@ -32,6 +32,7 @@ use contenttype_exelearning\local\packager;
  *
  * @covers \contenttype_exelearning\contenttype
  * @covers \contenttype_exelearning\content
+ * @covers \contenttype_exelearning\local\packager::render_iframe
  */
 final class contenttype_test extends \advanced_testcase {
     /**
@@ -246,9 +247,34 @@ final class contenttype_test extends \advanced_testcase {
     }
 
     /**
-     * The visualizer returns a sandboxed iframe pointing at the package.
+     * A request for the package root resolves to the sandboxed index, even on a cache hit.
      *
-     * @covers \contenttype_exelearning\local\packager::render_iframe
+     * @covers ::contenttype_exelearning_pluginfile
+     * @runInSeparateProcess
+     */
+    public function test_pluginfile_cached_index(): void {
+        global $SITE;
+
+        require_once(__DIR__ . '/../../lib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $contenttype = new contenttype($context);
+        $content = $contenttype->upload_content($this->make_stored_file('multipage.elpx'));
+        $itemid = $content->get_id();
+        $index = get_file_storage()->get_file($context->id, packager::COMPONENT, packager::FILEAREA, $itemid, '/', 'index.html');
+
+        // A matching ETag lets Moodle send headers without streaming the file into PHPUnit.
+        $_SERVER['HTTP_IF_NONE_MATCH'] = '"' . $index->get_contenthash() . '"';
+        contenttype_exelearning_pluginfile($SITE, null, $context, packager::FILEAREA, [$itemid], false, ['dontdie' => true]);
+        $this->assertSame(304, http_response_code());
+        if (function_exists('xdebug_info') && xdebug_info('mode')) {
+            $this->assertContains("Content-Security-Policy: sandbox; default-src 'none'", xdebug_get_headers());
+        }
+    }
+
+    /**
+     * The visualizer returns a sandboxed iframe pointing at the package.
      */
     public function test_view_content_renders_iframe(): void {
         $this->resetAfterTest();
@@ -278,7 +304,7 @@ final class contenttype_test extends \advanced_testcase {
         $contenttype = new contenttype($context);
         $fs = get_file_storage();
         $content = $contenttype->create_content();
-        $this->assertStringNotContainsString('<iframe', $contenttype->get_view_content($content));
+        $this->assertSame(get_string('packagenotfound', packager::COMPONENT), $contenttype->get_view_content($content));
         $fs->create_file_from_storedfile([
             'contextid' => $context->id,
             'component' => 'contentbank',

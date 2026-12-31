@@ -196,6 +196,19 @@ final class packager_test extends \advanced_testcase {
     }
 
     /**
+     * An existing package above the reader's compressed size limit shows a warning instead of a frame.
+     */
+    public function test_render_iframe_rejects_oversized_package(): void {
+        $file = $this->createStub(\stored_file::class);
+        $file->method('is_directory')->willReturn(false);
+        $file->method('get_filesize')->willReturn(250 * 1048576 + 1);
+        $content = $this->createStub(\core_contentbank\content::class);
+        $content->method('get_file')->willReturn($file);
+
+        $this->assertSame(get_string('packagelimit', packager::COMPONENT), packager::render_iframe($content));
+    }
+
+    /**
      * The entry point URL targets the plugin pluginfile callback.
      */
     public function test_get_entrypoint_url(): void {

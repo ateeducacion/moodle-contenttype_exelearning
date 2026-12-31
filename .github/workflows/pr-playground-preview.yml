@@ -23,7 +23,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - uses: ateeducacion/action-moodle-playground-pr-preview@main
+      - uses: ateeducacion/action-moodle-playground-pr-preview@v1
         with:
           blueprint-file: blueprint.json
           proxy-url: https://github-proxy.exelearning.dev/

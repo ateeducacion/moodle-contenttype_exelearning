@@ -15,10 +15,12 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
 
     services:
       postgres:
-        image: postgres:15
+        image: postgres:${{ matrix.postgres || '15' }}
         env:
           POSTGRES_USER: 'postgres'
           POSTGRES_HOST_AUTH_METHOD: 'trust'
@@ -27,7 +29,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
 
       mariadb:
-        image: mariadb:10
+        image: mariadb:${{ matrix.mariadb || '10.11' }}
         env:
           MYSQL_USER: 'root'
           MYSQL_ALLOW_EMPTY_PASSWORD: "true"
@@ -35,24 +37,29 @@ jobs:
           MYSQL_COLLATION_SERVER: "utf8mb4_unicode_ci"
         ports:
         - 3306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 3
+        options: --health-cmd="mariadb-admin ping" --health-interval 10s --health-timeout 5s --health-retries 3
 
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Moodle 4.4 LTS — PHP 8.1–8.3
+          # Moodle 4.4 — PHP 8.1–8.3
           - { php: '8.1', moodle-branch: 'MOODLE_404_STABLE', database: pgsql }
           - { php: '8.3', moodle-branch: 'MOODLE_404_STABLE', database: mariadb }
           # Moodle 4.5 LTS — PHP 8.1–8.3
           - { php: '8.1', moodle-branch: 'MOODLE_405_STABLE', database: mariadb }
           - { php: '8.3', moodle-branch: 'MOODLE_405_STABLE', database: pgsql }
           # Moodle 5.0 — PHP 8.2–8.4
-          - { php: '8.2', moodle-branch: 'MOODLE_500_STABLE', database: pgsql }
+          - { php: '8.2', moodle-branch: 'MOODLE_500_STABLE', database: pgsql, coverage: xdebug }
           - { php: '8.4', moodle-branch: 'MOODLE_500_STABLE', database: mariadb }
           # Moodle 5.1 — PHP 8.2–8.4
           - { php: '8.2', moodle-branch: 'MOODLE_501_STABLE', database: mariadb }
           - { php: '8.4', moodle-branch: 'MOODLE_501_STABLE', database: pgsql }
+          # Moodle 5.2 and 5.3 require newer database versions.
+          - { php: '8.3', moodle-branch: 'MOODLE_502_STABLE', database: pgsql, postgres: '16' }
+          - { php: '8.4', moodle-branch: 'MOODLE_502_STABLE', database: mariadb }
+          - { php: '8.3', moodle-branch: 'MOODLE_503_STABLE', database: mariadb, mariadb: '11.4' }
+          - { php: '8.4', moodle-branch: 'MOODLE_503_STABLE', database: pgsql, postgres: '17' }
 
     steps:
     - name: Check out repository code
@@ -68,17 +75,16 @@ jobs:
       uses: shivammathur/setup-php@v2
       with:
         php-version: ${{ matrix.php }}
-        extensions: ${{ matrix.extensions }}
         ini-values: max_input_vars=5000
-        coverage: none
+        coverage: ${{ matrix.coverage || 'none' }}
 
     - name: Initialise moodle-plugin-ci
       run: |
         composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
-        echo $(cd ci/bin; pwd) >> $GITHUB_PATH
-        echo $(cd ci/vendor/bin; pwd) >> $GITHUB_PATH
+        echo "$PWD/ci/bin" >> "$GITHUB_PATH"
+        echo "$PWD/ci/vendor/bin" >> "$GITHUB_PATH"
         sudo locale-gen en_AU.UTF-8
-        echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
+        echo "NVM_DIR=$HOME/.nvm" >> "$GITHUB_ENV"
 
     - name: Install moodle-plugin-ci
       run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
@@ -112,8 +118,27 @@ jobs:
       run: moodle-plugin-ci mustache
 
     - name: PHPUnit tests
-      if: ${{ !cancelled() }}
+      if: ${{ !matrix.coverage && !cancelled() }}
       run: moodle-plugin-ci phpunit ./plugin --fail-on-warning
+
+    - name: PHPUnit tests with plugin coverage
+      if: ${{ matrix.coverage && !cancelled() }}
+      working-directory: moodle
+      run: |
+        php admin/tool/phpunit/cli/util.php --buildcomponentconfigs
+        php -d xdebug.mode=coverage vendor/bin/phpunit -c contentbank/contenttype/exelearning/phpunit.xml \
+          --fail-on-warning --coverage-text --coverage-clover ../coverage.xml --log-junit ../junit.xml
+
+    - name: Save PHPUnit reports
+      if: ${{ matrix.coverage && !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: php-coverage
+        path: |
+          coverage.xml
+          junit.xml
+        if-no-files-found: error
+        retention-days: 1
 
     - name: Behat features
       id: behat
@@ -124,7 +149,7 @@ jobs:
       if: ${{ failure() && steps.behat.outcome == 'failure' }}
       uses: actions/upload-artifact@v7
       with:
-        name: Behat Faildump (${{ join(matrix.*, ', ') }})
+        name: Behat Faildump (${{ matrix.moodle-branch }}, PHP ${{ matrix.php }}, ${{ matrix.database }})
         path: ${{ github.workspace }}/moodledata/behat_dump
         retention-days: 7
         if-no-files-found: ignore
@@ -132,3 +157,29 @@ jobs:
     - name: Mark cancelled jobs as failed.
       if: ${{ cancelled() }}
       run: exit 1
+
+  codecov:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: php-coverage
+      - uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          files: ./coverage.xml
+          disable_search: true
+          fail_ci_if_error: true
+      - name: Upload PHPUnit results to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          report_type: test_results
+          files: ./junit.xml
+          disable_search: true

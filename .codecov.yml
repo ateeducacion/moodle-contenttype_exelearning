@@ -1,0 +1,8 @@
+fixes:
+  - "moodle/contentbank/contenttype/exelearning/::"
+
+coverage:
+  status:
+    project:
+      default:
+        target: 90%

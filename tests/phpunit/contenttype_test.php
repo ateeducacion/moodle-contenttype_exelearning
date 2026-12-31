@@ -184,7 +184,55 @@ final class contenttype_test extends \advanced_testcase {
     }
 
     /**
+     * A package thumbnail replaces the default icon when present at the root.
+     */
+    public function test_content_icon(): void {
+        global $OUTPUT;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $contenttype = new contenttype($context);
+        $content = $contenttype->upload_content($this->make_stored_file('multipage.elpx'));
+        $this->assertSame($OUTPUT->image_url('icon', packager::COMPONENT)->out(false), $contenttype->get_icon($content));
+
+        get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => packager::COMPONENT,
+            'filearea' => packager::FILEAREA,
+            'itemid' => $content->get_id(),
+            'filepath' => '/',
+            'filename' => 'screenshot.png',
+        ], 'thumbnail');
+        $this->assertStringEndsWith('/' . $content->get_id() . '/screenshot.png', $contenttype->get_icon($content));
+    }
+
+    /**
+     * The file callback rejects unknown areas, missing items and missing package files.
+     *
+     * @covers ::contenttype_exelearning_pluginfile
+     */
+    public function test_pluginfile_missing_files(): void {
+        global $SITE;
+
+        require_once(__DIR__ . '/../../lib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $contenttype = new contenttype($context);
+        $content = $contenttype->upload_content($this->make_stored_file('multipage.elpx'));
+        $args = [$content->get_id(), 'missing.html'];
+        $this->assertFalse(contenttype_exelearning_pluginfile($SITE, null, $context, 'other', $args, false));
+        $this->assertFalse(contenttype_exelearning_pluginfile($SITE, null, $context, packager::FILEAREA, $args, false));
+
+        $contenttype->delete_content($content);
+        $this->assertFalse(contenttype_exelearning_pluginfile($SITE, null, $context, packager::FILEAREA, $args, false));
+    }
+
+    /**
      * The visualizer returns a sandboxed iframe pointing at the package.
+     *
+     * @covers \contenttype_exelearning\local\packager::render_iframe
      */
     public function test_view_content_renders_iframe(): void {
         $this->resetAfterTest();

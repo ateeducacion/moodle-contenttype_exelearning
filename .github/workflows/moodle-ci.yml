@@ -37,7 +37,7 @@ jobs:
           MYSQL_COLLATION_SERVER: "utf8mb4_unicode_ci"
         ports:
         - 3306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 3
+        options: --health-cmd="mariadb-admin ping" --health-interval 10s --health-timeout 5s --health-retries 3
 
     strategy:
       fail-fast: false
@@ -114,15 +114,26 @@ jobs:
       run: moodle-plugin-ci mustache
 
     - name: PHPUnit tests
-      if: ${{ !cancelled() }}
-      run: moodle-plugin-ci phpunit ./plugin --fail-on-warning ${{ matrix.coverage && '--coverage-clover' || '' }}
+      if: ${{ !matrix.coverage && !cancelled() }}
+      run: moodle-plugin-ci phpunit ./plugin --fail-on-warning
 
-    - name: Save coverage report
+    - name: PHPUnit tests with plugin coverage
+      if: ${{ matrix.coverage && !cancelled() }}
+      working-directory: moodle
+      run: |
+        php admin/tool/phpunit/cli/util.php --buildcomponentconfigs
+        php -d xdebug.mode=coverage vendor/bin/phpunit -c contentbank/contenttype/exelearning/phpunit.xml \
+          --fail-on-warning --coverage-text --coverage-clover ../coverage.xml --log-junit ../junit.xml
+
+    - name: Save PHPUnit reports
       if: ${{ matrix.coverage && !cancelled() }}
       uses: actions/upload-artifact@v7
       with:
         name: php-coverage
-        path: coverage.xml
+        path: |
+          coverage.xml
+          junit.xml
+        if-no-files-found: error
         retention-days: 1
 
     - name: Behat features
@@ -145,6 +156,7 @@ jobs:
 
   codecov:
     needs: test
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,4 +171,11 @@ jobs:
           use_oidc: true
           files: ./coverage.xml
           disable_search: true
-          fail_ci_if_error: false
+          fail_ci_if_error: true
+      - name: Upload PHPUnit results to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          report_type: test_results
+          files: ./junit.xml
+          disable_search: true

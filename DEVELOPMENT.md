@@ -128,9 +128,11 @@ database combinations covered.
 Each combination runs: PHP lint, PHP Mess Detector, Moodle Code Checker (PHPCS),
 plugin validation, upgrade savepoints, Mustache lint, PHPUnit and Behat.
 
-The Moodle 5.0 PostgreSQL job generates a Clover report with Xdebug.
-A separate job uploads it to Codecov using GitHub OIDC. The path mapping in `.codecov.yml`
-removes the Moodle installation prefix from the report.
+The Moodle 5.0 PostgreSQL job uses Moodle's component-specific PHPUnit
+configuration to measure the plugin with Xdebug. A separate job uploads
+Clover coverage and JUnit results to Codecov using GitHub OIDC, even if
+another matrix job fails. `.codecov.yml` maps the installed plugin paths to
+the repository and sets a 90% project coverage target.
 
 Pull requests also trigger `pr-playground-preview.yml`, which appends a Moodle
 Playground link to the PR so reviewers can test the changes in a live Moodle

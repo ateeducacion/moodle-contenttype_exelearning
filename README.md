@@ -4,14 +4,15 @@
 [![Codecov](https://codecov.io/gh/ateeducacion/moodle-contenttype_exelearning/graph/badge.svg)](https://codecov.io/gh/ateeducacion/moodle-contenttype_exelearning)
 [![Latest release](https://img.shields.io/github/v/release/ateeducacion/moodle-contenttype_exelearning)](https://github.com/ateeducacion/moodle-contenttype_exelearning/releases/latest)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-<a href="https://moodle-playground.com/?blueprint-url=https%3A%2F%2Fraw.githubusercontent.com%2Fateeducacion%2Fmoodle-contenttype_exelearning%2Fmain%2Fblueprint.json" target="_blank" rel="noopener noreferrer"><img src="docs/moodle-playground.svg" alt="Try in your browser with Moodle Playground"></a>
+
+<a href="https://moodle-playground.com/?blueprint-url=https%3A%2F%2Fraw.githubusercontent.com%2Fateeducacion%2Fmoodle-contenttype_exelearning%2Fmain%2Fblueprint.json" target="_blank" rel="noopener noreferrer"><img src="https://raw.githubusercontent.com/ateeducacion/action-moodle-playground-pr-preview/refs/heads/main/assets/playground-preview-button.svg" alt="Try it in Moodle Playground" width="224"></a>
 
 Moodle content bank plugin that lets teachers and content creators upload
 [eXeLearning](https://exelearning.net/) packages (`.elpx` and HTML5 `.zip`
 exports) into the content bank, store and reuse them, and **view them rendered
 inline** in a sandboxed iframe.
 
-Click **Try in your browser** to open `main` in Moodle Playground with a
+Click **Try it in Playground** to open `main` in Moodle Playground with a
 sample package already in the content bank. The plugin displays the files
 included in each package. For editing and grading, use
 [`mod_exelearning`](https://github.com/exelearning/moodle-mod_exelearning).
